@@ -6,19 +6,22 @@ algorithm. Administrator changes to roads are saved in prolog/road_data.pl.
 
 ## Run
 
-Install Python 3 with Tkinter and SWI-Prolog. Then, from this folder:
+Install Python 3 with Tkinter and SWI-Prolog. Open a new terminal after
+installation. From this folder, run:
 
 ~~~powershell
-python road_gui.py
+py -3 road_gui.py
 ~~~
 
+On systems where python3 is available, python3 road_gui.py also works.
 If swipl is not on PATH, set SWIPL to the full path of swipl.exe.
-No Python packages need to be installed.
+No Python packages need to be installed, so a virtual environment is optional.
+SWI-Prolog is a separate program and is not installed inside a Python venv.
 
 ## Test
 
 ~~~powershell
-python -m unittest discover -s tests -v
+py -3 -m unittest discover -s tests -v
 ~~~
 
 The application tests use a temporary copy of the Prolog database, so they do
