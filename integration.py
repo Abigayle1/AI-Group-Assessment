@@ -1,8 +1,4 @@
-"""Member 4 interface: GUI-independent validation and calls to SWI-Prolog.
-
-No third-party Python packages required. Each call uses an isolated Prolog
-process; administrator storage and route search remain teammates' components.
-"""
+"""Small Python interface to the Prolog road network."""
 from __future__ import annotations
 
 import json
@@ -13,7 +9,8 @@ import shutil
 import subprocess
 
 OPTIONS = {"avoid_unpaved", "avoid_broken_cisterns", "avoid_deep_potholes"}
-CONDITIONS = {"broken_cistern", "deep_pothole"}
+CONDITIONS = {"broken_cistern", "deep_pothole", "potholes",
+              "falling_rocks", "severely_damaged"}
 BRIDGE = Path(__file__).parent / "prolog" / "bridge.pl"
 
 
@@ -37,8 +34,12 @@ def validate_road(road):
     for key in ("id", "source", "destination"):
         if not isinstance(road.get(key), str) or not road[key].strip():
             raise ValueError(f"Road {key} must be a nonempty string")
+    if road["source"] == road["destination"]:
+        raise ValueError("Source and destination must differ")
     for key in ("distance", "time"):
         _number(road.get(key), key)
+        if road[key] == 0:
+            raise ValueError(f"Road {key} must be greater than zero")
     for key, allowed in (("type", {"paved", "unpaved"}), ("status", {"open", "closed"}),
                          ("direction", {"one_way", "two_way"})):
         if road.get(key) not in allowed:
@@ -92,3 +93,31 @@ class PrologClient:
                 raise ValueError(f"Duplicate road id: {road['id']}")
             seen.add(road["id"])
         return self._call(dict(action="traversals", roads=roads, options=options))["edges"]
+
+    def list_roads(self):
+        return self._call(dict(action="list_roads"))["roads"]
+
+    def find_route(self, source, destination, criterion="shortest", options=None):
+        options = [] if options is None else options
+        _choices(options, OPTIONS, "route options")
+        if criterion not in ("shortest", "fastest"):
+            raise ValueError("Criterion must be shortest or fastest")
+        for label, value in (("source", source), ("destination", destination)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{label} must be a nonempty place")
+        return self._call(dict(action="find_route", source=source.strip(),
+                               destination=destination.strip(),
+                               criterion=criterion, options=options))
+
+    def add_road(self, road):
+        validate_road(road)
+        self._call(dict(action="add_road", road=road))
+
+    def update_road(self, road):
+        validate_road(road)
+        self._call(dict(action="update_road", road=road))
+
+    def remove_road(self, road_id):
+        if not isinstance(road_id, str) or not road_id.strip():
+            raise ValueError("Road ID must be a nonempty string")
+        self._call(dict(action="remove_road", id=road_id))

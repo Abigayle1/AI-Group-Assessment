@@ -1,118 +1,73 @@
-% Member 1: Road Network and Data Management
-
+% Shared road/9 database. Times in stored facts are base minutes.
+:- use_module(library(error)).
+:- use_module(conditions, [effective_time/3]).
 :- dynamic road/9.
 
-% Road format:
-% road(ID, Source, Destination, Distance, Time,
-%      Type, Conditions, Status, Direction).
+network_file(Path) :-
+    source_file(load_network, SourceFile),
+    file_directory_name(SourceFile, Dir),
+    directory_file_path(Dir, 'road_data.pl', Path).
 
-% Initial Jamaican road network
+valid_condition(Condition) :-
+    memberchk(Condition, [broken_cistern, deep_pothole, potholes,
+                          falling_rocks, severely_damaged]).
 
-road(r001, kingston, bull_bay, 12, 20, paved, [], open, two_way).
-road(r002, bull_bay, yallahs, 18, 30, unpaved, [potholes], open, two_way).
-road(r003, yallahs, morant_bay, 14, 22, paved, [], open, two_way).
-road(r004, kingston, spanish_town, 25, 35, paved, [], open, two_way).
-road(r005, spanish_town, old_harbour, 18, 25, unpaved, [broken_cisterns], open, two_way).
-road(r006, old_harbour, may_pen, 22, 30, paved, [], open, two_way).
-road(r007, may_pen, mandeville, 38, 50, unpaved, [deep_potholes], open, two_way).
-road(r008, morant_bay, port_antonio, 42, 60, unpaved, [falling_rocks], open, two_way).
-road(r009, port_antonio, buff_bay, 16, 25, paved, [], open, two_way).
-road(r010, mandeville, santa_cruz, 32, 45, paved, [], open, two_way).
-road(r011, santa_cruz, black_river, 20, 30, unpaved, [], open, one_way).
+valid_road(road(Id, Source, Destination, Distance, Time, Type,
+                Conditions, Status, Direction)) :-
+    ground(road(Id, Source, Destination, Distance, Time, Type,
+                Conditions, Status, Direction)),
+    atom(Id), Id \== '',
+    atom(Source), Source \== '',
+    atom(Destination), Destination \== '',
+    Source \== Destination,
+    number(Distance), Distance > 0,
+    number(Time), Time > 0,
+    memberchk(Type, [paved, unpaved]),
+    is_list(Conditions), maplist(valid_condition, Conditions),
+    memberchk(Status, [open, closed]),
+    memberchk(Direction, [one_way, two_way]).
 
-% Check whether a location exists in the road network.
+ensure_valid_road(Road) :-
+    ( valid_road(Road) -> true ; domain_error(road, Road) ).
 
-location(Location) :-
-    road(_, Location, _, _, _, _, _, _, _).
+location(Location) :- road(_, Location, _, _, _, _, _, _, _).
+location(Location) :- road(_, _, Location, _, _, _, _, _, _).
 
-location(Location) :-
-    road(_, _, Location, _, _, _, _, _, _).
-
-
-% Find a valid connection between two locations.
-% Closed roads cannot be traversed.
-
-% Two-way road: allow travel in both directions.
-
+% The baseline traversal/5 returns adjusted time and respects direction/status.
 traversal(Source, Destination, Distance, Time, Type) :-
-    road(_, Source, Destination, Distance, Time,
-         Type, _, open, two_way).
+    road(_, A, B, Distance, BaseTime, Type, Conditions, open, Direction),
+    ( Source = A, Destination = B
+    ; Direction == two_way, A \== B, Source = B, Destination = A ),
+    effective_time(BaseTime, Conditions, Time).
 
-traversal(Source, Destination, Distance, Time, Type) :-
-    road(_, Destination, Source, Distance, Time,
-         Type, _, open, two_way).
+add_road(Id, Source, Destination, Distance, Time, Type,
+         Conditions, Status, Direction) :-
+    Road = road(Id, Source, Destination, Distance, Time, Type,
+                Conditions, Status, Direction),
+    ensure_valid_road(Road),
+    ( road(Id, _, _, _, _, _, _, _, _) -> domain_error(duplicate_road_id, Id) ; true ),
+    assertz(Road).
 
-% One-way road: allow travel only in its defined direction.
-
-traversal(Source, Destination, Distance, Time, Type) :-
-    road(_, Source, Destination, Distance, Time,
-         Type, _, open, one_way).
-
-
-
-% Add a new road to the network.
-
-add_road(Id, Source, Destination, Distance, Time,
-         Type, Conditions, Status, Direction) :-
-
-    % Check that the road ID is unique.
-    \+ road(Id, _, _, _, _, _, _, _, _),
-
-    % Validate the road information.
-    Source \= Destination,
-    number(Distance),
-    Distance > 0,
-    number(Time),
-    Time > 0,
-    atom(Type),
-    is_list(Conditions),
-    member(Status, [open, closed]),
-    member(Direction, [one_way, two_way]),
-
-    % Add the road to the database.
-    assertz(road(Id, Source, Destination, Distance, Time,
-                 Type, Conditions, Status, Direction)).
-
-% Update an existing road in the network.
-
-update_road(Id, Source, Destination, Distance, Time,
-            Type, Conditions, Status, Direction) :-
-
-    % Check that the road ID already exists.
-    road(Id, _, _, _, _, _, _, _, _),
-
-    % Validate the updated information.
-    Source \= Destination,
-    number(Distance),
-    Distance > 0,
-    number(Time),
-    Time > 0,
-    atom(Type),
-    is_list(Conditions),
-    member(Status, [open, closed]),
-    member(Direction, [one_way, two_way]),
-
-    % Remove the old road information.
-    retract(road(Id, _, _, _, _, _, _, _, _)),
-
-    % Store the updated road information.
-    assertz(road(Id, Source, Destination, Distance, Time,
-                 Type, Conditions, Status, Direction)).
-
-% Remove a road from the network using its ID.
+update_road(Id, Source, Destination, Distance, Time, Type,
+            Conditions, Status, Direction) :-
+    Road = road(Id, Source, Destination, Distance, Time, Type,
+                Conditions, Status, Direction),
+    ensure_valid_road(Road),
+    ( road(Id, _, _, _, _, _, _, _, _) -> true ; existence_error(road, Id) ),
+    retractall(road(Id, _, _, _, _, _, _, _, _)),
+    assertz(Road).
 
 remove_road(Id) :-
-    retract(road(Id, _, _, _, _, _, _, _, _)).
-
-% Save the current road network to a file.
-
-save_network :-
-    tell('road_data.pl'),
-    listing(road/9),
-    told.
-
-% Load the saved road network from the file.
+    ( retract(road(Id, _, _, _, _, _, _, _, _)) -> true
+    ; existence_error(road, Id) ).
 
 load_network :-
+    network_file(Path),
     retractall(road(_, _, _, _, _, _, _, _, _)),
-    consult('road_data.pl').
+    consult(Path).
+
+save_network :-
+    network_file(Path),
+    tell(Path),
+    listing(road/9),
+    told.
