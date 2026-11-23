@@ -1,11 +1,11 @@
 :- module(conditions, [condition_penalty/2, effective_time/3, road_allowed/2, eligible_traversal/6]).
 :- use_module(library(error)).
 
-% One five-minute increase per road, even when both damage types occur.
+% Each recorded road issue adds five minutes.
 condition_penalty(Conditions, Penalty) :-
     must_be(list, Conditions),
-    ( (memberchk(broken_cistern, Conditions); memberchk(deep_pothole, Conditions))
-    -> Penalty = 5 ; Penalty = 0 ).
+    length(Conditions, Count),
+    Penalty is Count * 5.
 
 effective_time(BaseTime, Conditions, Time) :-
     must_be(number, BaseTime),

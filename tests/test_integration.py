@@ -10,9 +10,14 @@ class IntegrationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.client = PrologClient()
 
-    def test_penalty_once_and_not_accumulated(self):
-        for conditions, expected in [([], 10), (["broken_cistern"], 15),
-                                     (["deep_pothole"], 15), (["broken_cistern", "deep_pothole"], 15)]:
+    def test_each_issue_adds_five_and_not_accumulated(self):
+        for conditions, expected in [
+            ([], 10),
+            (["broken_cistern"], 15),
+            (["deep_pothole"], 15),
+            (["broken_cistern", "deep_pothole"], 20),
+            (["potholes", "falling_rocks", "severely_damaged"], 25),
+        ]:
             with self.subTest(conditions=conditions):
                 self.assertEqual(self.client.condition_time(10, conditions), expected)
                 self.assertEqual(self.client.condition_time(10, conditions), expected)

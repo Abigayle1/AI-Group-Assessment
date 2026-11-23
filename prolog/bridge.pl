@@ -57,6 +57,18 @@ dispatch_action("remove_road", Request, _{ok:true}) :-
     remove_road(Id),
     save_network.
 
+dispatch_action("replace_roads", Request, _{ok:true}) :-
+    maplist(request_road, Request.roads, Roads),
+    maplist(ensure_valid_road, Roads),
+    findall(Id, member(road(Id,_,_,_,_,_,_,_,_), Roads), Ids),
+    sort(Ids, UniqueIds),
+    length(Ids, Count),
+    length(UniqueIds, UniqueCount),
+    ( Count =:= UniqueCount -> true ; domain_error(duplicate_road_ids, Ids) ),
+    retractall(road(_,_,_,_,_,_,_,_,_)),
+    maplist(assertz, Roads),
+    save_network.
+
 dispatch_action(Action, _, _) :-
     domain_error(action, Action).
 

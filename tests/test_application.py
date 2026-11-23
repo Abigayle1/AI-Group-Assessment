@@ -65,6 +65,10 @@ class ApplicationTests(unittest.TestCase):
         self.assertFalse(self.client.find_route(
             "e", "d", options=["avoid_broken_cisterns"])["found"])
 
+        road["conditions"] = ["broken_cistern", "deep_pothole"]
+        self.client.update_road(road)
+        self.assertEqual(self.client.find_route("e", "d")["time"], 11)
+
         road["status"] = "closed"
         self.client.update_road(road)
         self.assertFalse(self.client.find_route("e", "d")["found"])
@@ -79,6 +83,15 @@ class ApplicationTests(unittest.TestCase):
         self.assertIn("r1", {item["id"] for item in self.client.list_roads()})
         with self.assertRaises(IntegrationError):
             self.client.remove_road("missing")
+
+    def test_replace_roads_for_json_import(self):
+        one_road = self.client.list_roads()[0]
+        self.client.replace_roads([one_road])
+        self.assertEqual(self.client.list_roads(), [one_road])
+        self.assertFalse(self.client.find_route("a", "d")["found"])
+        with self.assertRaises(ValueError):
+            self.client.replace_roads([one_road, one_road])
+        self.assertEqual(self.client.list_roads(), [one_road])
 
 
 if __name__ == "__main__":

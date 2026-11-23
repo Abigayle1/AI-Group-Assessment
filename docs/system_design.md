@@ -8,7 +8,8 @@ An administrator can add, update, and remove roads through the interface.
 
 ## Components
 
-1. road_gui.py collects user choices and shows the path, distance, and time.
+1. Tkinter Gui collects user choices and shows the path, distance, and time.
+   tkinter_gui.py launches it. road_gui.py is an alternate interface.
 2. integration.py checks Python input and sends JSON to SWI-Prolog.
 3. prolog/bridge.pl loads the saved network for route and administrator calls.
 4. prolog/road_network.pl manages road/9 facts and road_data.pl.
@@ -31,10 +32,9 @@ A condition list can contain broken_cistern, deep_pothole, potholes,
 falling_rocks, or severely_damaged.
 
 A one-way road runs from Source to Destination. A two-way road can be used in
-both directions. Closed roads are never used. A road with a broken cistern
-and/or deep pothole gets five extra minutes once, including when it was
-damaged in the initial data. Other listed conditions have no automatic
-time adjustment.
+both directions. Closed roads are never used. Each condition on a road adds
+five minutes to its base travel time. For example, two conditions add ten
+minutes. This also applies to roads damaged in the initial data.
 
 ## Route search
 

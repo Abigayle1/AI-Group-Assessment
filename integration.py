@@ -121,3 +121,14 @@ class PrologClient:
         if not isinstance(road_id, str) or not road_id.strip():
             raise ValueError("Road ID must be a nonempty string")
         self._call(dict(action="remove_road", id=road_id))
+
+    def replace_roads(self, roads):
+        if not isinstance(roads, list):
+            raise ValueError("Roads must be a list")
+        seen = set()
+        for road in roads:
+            validate_road(road)
+            if road["id"] in seen:
+                raise ValueError(f"Duplicate road id: {road['id']}")
+            seen.add(road["id"])
+        self._call(dict(action="replace_roads", roads=roads))
